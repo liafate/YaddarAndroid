@@ -473,14 +473,14 @@ private data class DraftLine(val product: ProductEntity, val quantity: Double, v
         OutlinedButton(onClick={pickPerson=true},modifier=Modifier.fillMaxWidth()){Text(person?.name?:if(type=="SALE")"انتخاب مشتری (اختیاری)" else "انتخاب فروشنده (اختیاری)")}
         OutlinedButton(onClick={pickProduct=true},modifier=Modifier.fillMaxWidth()){Text(product?.name?:"انتخاب کالا")}
         product?.let{p->
-            Text("موجودی: \${p.quantity} \${p.unit}",color=Muted)
+            Text("موجودی: ${p.quantity} ${p.unit}",color=Muted)
             OutlinedTextField(qty,{qty=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("مقدار")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             OutlinedTextField(price,{price=formatInput(it)},label={Text("قیمت واحد (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             Button(onClick={val q=qty.toDoubleOrNull();val pr=numeric(price).toLongOrNull();if(q==null||q<=0||pr==null||pr<=0)msg="مقدار و قیمت معتبر وارد کنید." else if(type=="SALE"&&p.quantity<q)msg="موجودی کافی نیست." else{lines=lines+DraftLine(p,q,pr);product=null;qty="1";price="";msg=""}},modifier=Modifier.fillMaxWidth()){Text("افزودن به فاکتور")}
         }
-        lines.forEachIndexed{index,line->Surface(color=Color.White,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(line.product.name,fontWeight=FontWeight.Bold);Text("\${line.quantity} \${line.product.unit} × \${money(line.unitPrice)} = \${money(line.total)} تومان",fontSize=13.sp,color=Muted)};IconButton(onClick={lines=lines.filterIndexed{i,_->i!=index}}){Icon(Icons.Default.Delete,"حذف")}}}}
+        lines.forEachIndexed{index,line->Surface(color=Color.White,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(line.product.name,fontWeight=FontWeight.Bold);Text("${line.quantity} ${line.product.unit} × ${money(line.unitPrice)} = ${money(line.total)} تومان",fontSize=13.sp,color=Muted)};IconButton(onClick={lines=lines.filterIndexed{i,_->i!=index}}){Icon(Icons.Default.Delete,"حذف")}}}}
         if(lines.isNotEmpty()){
-            Text("جمع فاکتور: \${money(total)} تومان",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Teal)
+            Text("جمع فاکتور: ${money(total)} تومان",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Teal)
             OutlinedTextField(paid,{paid=formatInput(it)},label={Text(if(type=="SALE")"مبلغ دریافت‌شده" else "مبلغ پرداخت‌شده (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             OutlinedTextField(note,{note=it},label={Text("شرح")})
             Button(enabled=!busy&&paidN<=total,onClick={if(lines.any{type=="SALE"&&it.product.quantity<it.quantity})msg="موجودی یکی از کالاها کافی نیست." else{busy=true;scope.launch{try{db.withTransaction{
@@ -488,12 +488,12 @@ private data class DraftLine(val product: ProductEntity, val quantity: Double, v
                 dao.insertDocumentItems(lines.map{DocumentItemEntity(documentId=docId,productId=it.product.id,name=it.product.name,quantity=it.quantity,unitPrice=it.unitPrice,lineTotal=it.total)})
                 lines.forEach{dao.adjustProductStock(it.product.id,if(type=="SALE")-it.quantity else it.quantity)}
                 if(type=="SALE"&&person!=null){val remainder=total-paidN;if(remainder>0)dao.insertFinancialEvent(FinancialEventEntity(eventType=EVENT_CUSTOMER_DEBT,amount=remainder,personId=person!!.id,relatedDocumentId=docId,timestamp=System.currentTimeMillis(),note="مانده فاکتور فروش"));if(paidN>0)dao.insertFinancialEvent(FinancialEventEntity(eventType=EVENT_CUSTOMER_PAYMENT,amount=paidN,personId=person!!.id,relatedDocumentId=docId,timestamp=System.currentTimeMillis(),note="دریافت فاکتور فروش"))}
-            };lines=emptyList();person=null;paid="";note="";products=dao.getProducts();msg="فاکتور با موفقیت ثبت شد."}catch(e:Exception){msg="خطا در ثبت: \${e.message}"};busy=false}}},modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ثبت..." else "ثبت نهایی")}
+            };lines=emptyList();person=null;paid="";note="";products=dao.getProducts();msg="فاکتور با موفقیت ثبت شد."}catch(e:Exception){msg="خطا در ثبت: ${e.message}"};busy=false}}},modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ثبت..." else "ثبت نهایی")}
         }
         if(msg.isNotBlank())Text(msg,color=if(msg.contains("موفقیت"))Teal else MaterialTheme.colorScheme.error)
     }
-    if(pickProduct)AlertDialog(onDismissRequest={pickProduct=false},title={Text("انتخاب کالا")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){products.forEach{p->TextButton(onClick={product=p;price=formatInput((if(type=="SALE")p.salePrice else p.purchasePrice).toString());pickProduct=false}){Text("\${p.name} (\${p.quantity} \${p.unit})")}}}},confirmButton={TextButton(onClick={pickProduct=false}){Text("بستن")}}}
-    if(pickPerson)AlertDialog(onDismissRequest={pickPerson=false},title={Text("انتخاب شخص")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){TextButton(onClick={person=null;pickPerson=false}){Text("بدون انتخاب")};people.forEach{p->TextButton(onClick={person=p;pickPerson=false}){Text(p.name)}}}},confirmButton={TextButton(onClick={pickPerson=false}){Text("بستن")}}}
+    if(pickProduct)AlertDialog(onDismissRequest={pickProduct=false},title={Text("انتخاب کالا")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){products.forEach{p->TextButton(onClick={product=p;price=formatInput((if(type=="SALE")p.salePrice else p.purchasePrice).toString());pickProduct=false}){Text("${p.name} (${p.quantity} ${p.unit})")}}}},confirmButton={TextButton(onClick={pickProduct=false}){Text("بستن")}})
+    if(pickPerson)AlertDialog(onDismissRequest={pickPerson=false},title={Text("انتخاب شخص")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){TextButton(onClick={person=null;pickPerson=false}){Text("بدون انتخاب")};people.forEach{p->TextButton(onClick={person=p;pickPerson=false}){Text(p.name)}}}},confirmButton={TextButton(onClick={pickPerson=false}){Text("بستن")}})
 }
 
 @Composable private fun ComingSoon(name:String,modifier:Modifier=Modifier){Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.Center,verticalArrangement=Arrangement.spacedBy(12.dp)){Icon(Icons.Default.Construction,null,tint=Teal,modifier=Modifier.size(48.dp));Text(name,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("این بخش در مرحله توسعه قرار دارد.",color=Color.Gray)}}}
