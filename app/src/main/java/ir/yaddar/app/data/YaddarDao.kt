@@ -21,6 +21,7 @@ interface YaddarDao {
     @Update suspend fun updatePerson(person: PersonEntity)
     @Query("SELECT * FROM people ORDER BY name") suspend fun getPeople(): List<PersonEntity>
     @Query("SELECT * FROM people WHERE kind = :kind ORDER BY name") suspend fun getPeopleByKind(kind: String): List<PersonEntity>
+    @Query("SELECT * FROM financial_events WHERE personId = :personId AND eventType IN ('SUPPLIER_DEBT', 'SUPPLIER_PAYMENT') ORDER BY timestamp DESC") suspend fun getSupplierLedgerEvents(personId: Long): List<FinancialEventEntity>
 
     @Insert suspend fun insertFinancialEvent(event: FinancialEventEntity): Long
     @Update suspend fun updateFinancialEvent(event: FinancialEventEntity)
