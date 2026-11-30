@@ -61,7 +61,8 @@ fun YaddarApp(db: YaddarDatabase) {
                             "کالا" -> Icons.Default.Inventory2
                             "فروشندگان" -> Icons.Default.Store
                             "اشخاص" -> Icons.Default.People
-                            "هزینه‌ها" -> Icons.Default.Receipt\n                            "گزارش" -> Icons.Default.BarChart
+                            "هزینه‌ها" -> Icons.Default.Receipt
+                            "گزارش" -> Icons.Default.BarChart
                             else -> Icons.Default.Menu
                         }, contentDescription=label) })
                 }
@@ -72,7 +73,8 @@ fun YaddarApp(db: YaddarDatabase) {
                 "فاکتور" -> InvoiceBook(db, Modifier.padding(padding))
                 "فروشندگان" -> SupplierBook(db, Modifier.padding(padding))
                 "اشخاص" -> CustomerBook(db, Modifier.padding(padding))
-                "کالا" -> ProductBook(db, Modifier.padding(padding))\n                "هزینه‌ها" -> ExpenseBook(db, Modifier.padding(padding))
+                "کالا" -> ProductBook(db, Modifier.padding(padding))
+                "هزینه‌ها" -> ExpenseBook(db, Modifier.padding(padding))
                 else -> ComingSoon(selected, Modifier.padding(padding))
             }
         }
@@ -375,7 +377,15 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
         data?.let{list->val debts=list.filter{it.eventType==EVENT_CUSTOMER_DEBT}.sumOf{it.amount};val payments=list.filter{it.eventType==EVENT_CUSTOMER_PAYMENT}.sumOf{it.amount};val closing=opening+debts-payments
             ReportValue("مانده ابتدای دوره",opening);ReportValue("مجموع بدهی",debts);ReportValue("مجموع دریافت",payments);ReportValue("مانده پایان دوره",closing)
             Text("تراکنش‌های دوره",fontWeight=FontWeight.Bold);list.forEach{ReportEventRow(it)}
-            ShareButton("اشتراک گزارش",buildString{append("گزارش حساب ${customer.name}\nاز ${from.y}/${from.m}/${from.d} تا ${to.y}/${to.m}/${to.d}\nمانده ابتدای دوره: ${money(opening)}\nبدهی: ${money(debts)}\nدریافت: ${money(payments)}\nمانده پایان: ${money(closing)} تومان\n\n");list.forEach{append("${jDateText(it.timestamp)} | ${if(it.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت"} | ${money(it.amount)} | ${it.note.orEmpty()}\n")}})
+            ShareButton("اشتراک گزارش",buildString{append("گزارش حساب ${customer.name}
+از ${from.y}/${from.m}/${from.d} تا ${to.y}/${to.m}/${to.d}
+مانده ابتدای دوره: ${money(opening)}
+بدهی: ${money(debts)}
+دریافت: ${money(payments)}
+مانده پایان: ${money(closing)} تومان
+
+");list.forEach{append("${jDateText(it.timestamp)} | ${if(it.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت"} | ${money(it.amount)} | ${it.note.orEmpty()}
+")}})
         }
     }
     if(pickFrom)JalaliDateDialog(from,{from=it;pickFrom=false;data=null},{pickFrom=false});if(pickTo)JalaliDateDialog(to,{to=it;pickTo=false;data=null},{pickTo=false})
@@ -386,7 +396,12 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
     var sort by remember{mutableStateOf(false)}
     val ordered=if(sort)summaries.sortedByDescending{it.balance}else summaries.sortedBy{it.person.name.lowercase()}
     val debt=ordered.sumOf{it.balance.coerceAtLeast(0)};val credit=ordered.sumOf{(-it.balance).coerceAtLeast(0)}
-    val report=buildString{append("گزارش کلی مشتریان\n\n");ordered.forEach{append("${it.person.name} | ${it.person.phone.orEmpty()} | ${if(it.balance>0)"بدهکار" else if(it.balance<0)"بستانکار" else "تسویه"} | ${money(kotlin.math.abs(it.balance))} تومان\n")};append("\nمجموع بدهکاری: ${money(debt)}\nمجموع بستانکاری: ${money(credit)}")}
+    val report=buildString{append("گزارش کلی مشتریان
+
+");ordered.forEach{append("${it.person.name} | ${it.person.phone.orEmpty()} | ${if(it.balance>0)"بدهکار" else if(it.balance<0)"بستانکار" else "تسویه"} | ${money(kotlin.math.abs(it.balance))} تومان
+")};append("
+مجموع بدهکاری: ${money(debt)}
+مجموع بستانکاری: ${money(credit)}")}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text("گزارش کلی مشتریان",fontWeight=FontWeight.Bold)};Button(onClick={sort=!sort},modifier=Modifier.fillMaxWidth()){Text(if(sort)"مرتب‌سازی نام" else "مرتب‌سازی مانده")};ReportValue("مجموع بدهکاری",debt);ReportValue("مجموع بستانکاری",credit);ordered.forEach{CustomerCard(it,{})};ShareButton("اشتراک گزارش",report)}
 }
 
