@@ -69,7 +69,7 @@ fun YaddarApp(db: YaddarDatabase) {
             }
         }) { padding ->
             when(selected) {
-                "خانه" -> Dashboard(Modifier.padding(padding)) { selected = "اشخاص" }
+                "خانه" -> Dashboard(db, Modifier.padding(padding)) { selected = "اشخاص" }
                 "فاکتور" -> InvoiceBook(db, Modifier.padding(padding))
                 "فروشندگان" -> SupplierBook(db, Modifier.padding(padding))
                 "اشخاص" -> CustomerBook(db, Modifier.padding(padding))
@@ -80,23 +80,24 @@ fun YaddarApp(db: YaddarDatabase) {
         }
     }
 }
-@Composable private fun Dashboard(modifier: Modifier=Modifier,onCustomers:()->Unit) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        Text("یاددار",fontSize=28.sp,fontWeight=FontWeight.Bold,color=Teal)
-        Text("مدیریت ساده و روزانه مغازه",color=Muted)
-        Surface(color=Teal,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("سلام، روز بخیر",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
-                Text("خلاصه وضعیت مغازه",color=Color.White.copy(alpha=.85f))
-                Text("اطلاعات واقعی پس از تکمیل ماژول‌ها در این بخش نمایش داده خواهد شد.",color=Color.White,fontSize=13.sp)
-            }
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){SummaryCard("فروش امروز","—",Modifier.weight(1f));SummaryCard("دریافت امروز","—",Modifier.weight(1f))}
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){SummaryCard("طلب از مشتری","—",Modifier.weight(1f),Color(0xFFB7791F));SummaryCard("بدهی به فروشنده","—",Modifier.weight(1f),Color(0xFFB7791F))}
-        Text("عملیات سریع",fontWeight=FontWeight.Bold,fontSize=18.sp)
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){ActionTile("فروش جدید",Icons.Default.ShoppingCart,Modifier.weight(1f));ActionTile("ثبت خرید",Icons.Default.AddBox,Modifier.weight(1f))}
-        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){ActionTile("مشتریان",Icons.Default.People,Modifier.weight(1f),onCustomers);ActionTile("دریافت / پرداخت",Icons.Default.AccountBalanceWallet,Modifier.weight(1f),onCustomers)}
-    }
+@Composable private fun Dashboard(db:YaddarDatabase,modifier:Modifier=Modifier,onCustomers:()->Unit) {
+ val dao=remember(db){db.yaddarDao()};var salesToday by remember{mutableStateOf(0L)};var receiptsToday by remember{mutableStateOf(0L)};var expensesToday by remember{mutableStateOf(0L)};var receivable by remember{mutableStateOf(0L)};var payable by remember{mutableStateOf(0L)};var customerCount by remember{mutableStateOf(0)};var supplierCount by remember{mutableStateOf(0)};var productCount by remember{mutableStateOf(0)};var lowStock by remember{mutableStateOf(0)};var error by remember{mutableStateOf("")}
+ LaunchedEffect(db){try{val cal=Calendar.getInstance();cal.set(Calendar.HOUR_OF_DAY,0);cal.set(Calendar.MINUTE,0);cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0);val start=cal.timeInMillis;val end=nextDay(start);salesToday=dao.salesBetween(start,end);receiptsToday=dao.receiptsBetween(start,end);expensesToday=dao.paidExpensesBetween(start,end);receivable=dao.totalSalesReceivable();payable=dao.totalPurchasePayable();val people=dao.getPeople();customerCount=people.count{it.kind=="CUSTOMER"};supplierCount=people.count{it.kind=="SUPPLIER"};val products=dao.getProducts();productCount=products.size;lowStock=products.count{it.quantity<=it.minimumStock};error=""}catch(e:Exception){error=e.message?: "خطا در دریافت اطلاعات"}}
+ Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+ Text("یاددار",fontSize=28.sp,fontWeight=FontWeight.Bold,color=Teal);Text("خلاصه واقعی وضعیت مغازه",color=Muted)
+ Surface(color=Teal,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("امروز • "+jDateText(System.currentTimeMillis()),color=Color.White,fontWeight=FontWeight.Bold);Text("نمای کلی کسب‌وکار شما",color=Color.White.copy(alpha=.85f))}}
+ Text("عملکرد امروز",fontWeight=FontWeight.Bold,fontSize=18.sp)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("فروش امروز",money(salesToday)+" تومان",Modifier.weight(1f));SummaryCard("دریافت امروز",money(receiptsToday)+" تومان",Modifier.weight(1f))}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("هزینه امروز",money(expensesToday)+" تومان",Modifier.weight(1f),Color(0xFFB7791F));SummaryCard("خالص دریافت",money(receiptsToday-expensesToday)+" تومان",Modifier.weight(1f),Color(0xFF167D76))}
+ Text("وضعیت حساب‌ها",fontWeight=FontWeight.Bold,fontSize=18.sp)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("طلب از مشتری",money(receivable)+" تومان",Modifier.weight(1f),Color(0xFFB7791F));SummaryCard("بدهی خرید",money(payable)+" تومان",Modifier.weight(1f),Color(0xFFB7791F))}
+ Text("وضعیت مغازه",fontWeight=FontWeight.Bold,fontSize=18.sp)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("مشتریان",customerCount.toString(),Modifier.weight(1f));SummaryCard("فروشندگان",supplierCount.toString(),Modifier.weight(1f))}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("تعداد کالا",productCount.toString(),Modifier.weight(1f));SummaryCard("کم‌موجود",lowStock.toString(),Modifier.weight(1f),if(lowStock>0)Color(0xFFB7791F)else Teal)}
+ if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+ Text("دسترسی سریع",fontWeight=FontWeight.Bold,fontSize=18.sp)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){ActionTile("مشتریان",Icons.Default.People,Modifier.weight(1f),onCustomers);ActionTile("حساب مشتری",Icons.Default.AccountBalanceWallet,Modifier.weight(1f),onCustomers)}
+ }
 }
 @Composable private fun SummaryCard(title:String,value:String,modifier:Modifier=Modifier,accent:Color=Teal){
     Surface(color=Color.White,shape=RoundedCornerShape(18.dp),modifier=modifier){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(title,color=Muted,fontSize=13.sp);Text(value,fontWeight=FontWeight.Bold,fontSize=20.sp,color=accent)}}
