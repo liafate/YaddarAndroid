@@ -623,4 +623,16 @@ private fun SupplierLedger(db: YaddarDatabase, supplier: PersonEntity, modifier:
     }
 }
 
-@Composable private fun ComingSoon(name:String,modifier:Modifier=Modifier){Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.Center,verticalArrangement=Arrangement.spacedBy(12.dp)){Icon(Icons.Default.Construction,null,tint=Teal,modifier=Modifier.size(48.dp));Text(name,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("این بخش در مرحله توسعه قرار دارد.",color=Color.Gray)}}}
+@Composable
+private fun ComingSoon(name: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Icons.Default.Construction, contentDescription = null, tint = Teal, modifier = Modifier.size(48.dp))
+            Text(name, fontSize = 22.sp)
+            Text("این بخش در مرحله توسعه قرار دارد.", color = Color.Gray)
+        }
+    }
+}
