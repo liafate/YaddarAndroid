@@ -499,35 +499,128 @@ private data class DraftLine(val product: ProductEntity, val quantity: Double, v
 }
 
 
-@Composable private fun SupplierBook(db:YaddarDatabase,modifier:Modifier=Modifier){
- val dao=remember(db){db.yaddarDao()};val scope=rememberCoroutineScope()
- var suppliers by remember{mutableStateOf<List<PersonEntity>>(emptyList())};var balances by remember{mutableStateOf<Map<Long,Long>>(emptyMap())};var reload by remember{mutableIntStateOf(0)}
- var add by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")};var selected by remember{mutableStateOf<PersonEntity?>(null)}
- LaunchedEffect(reload){suppliers=dao.getPeopleByKind("SUPPLIER");balances=suppliers.associate{p->p.id to supplierBalance(dao.getSupplierLedgerEvents(p.id))}}
- if(selected!=null){SupplierLedger(db,selected!!,modifier,{selected=null},{reload++});return}
- Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
- Text("دفتر فروشندگان",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Teal)
- Button(onClick={add=true},modifier=Modifier.fillMaxWidth()){Text("افزودن فروشنده")}
- if(suppliers.isEmpty())Text("فروشنده‌ای ثبت نشده است.",color=Muted)
- suppliers.forEach{p->val b=balances[p.id]?:0L;Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().clickable{selected=p}){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);p.phone?.let{Text(it,color=Muted)};Text(if(b>0)"بدهی شما به فروشنده" else if(b<0)"طلب شما از فروشنده" else "تسویه",color=Muted,fontSize=12.sp)};Text("${money(kotlin.math.abs(b))} تومان",fontWeight=FontWeight.Bold,color=if(b>0)Color(0xFFB7791F) else Teal)}}}
- }
- if(add)AlertDialog(onDismissRequest={add=false},title={Text("فروشنده جدید")},text={Column{OutlinedTextField(name,{name=it},label={Text("نام")});OutlinedTextField(phone,{phone=it},label={Text("شماره تماس")})}},confirmButton={TextButton(onClick={if(name.isNotBlank())scope.launch{dao.insertPerson(PersonEntity(name=name.trim(),phone=phone.trim().ifBlank{null},kind="SUPPLIER"));name="";phone="";add=false;reload++}){Text("ذخیره")}},dismissButton={TextButton(onClick={add=false}){Text("لغو")}})
+@Composable private fun SupplierBook(db: YaddarDatabase, modifier: Modifier = Modifier) {
+    val dao = remember(db) { db.yaddarDao() }
+    val scope = rememberCoroutineScope()
+    var suppliers by remember { mutableStateOf<List<PersonEntity>>(emptyList()) }
+    var balances by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
+    var reload by remember { mutableIntStateOf(0) }
+    var add by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<PersonEntity?>(null) }
+
+    LaunchedEffect(reload) {
+        suppliers = dao.getPeopleByKind("SUPPLIER")
+        balances = suppliers.associate { p -> p.id to supplierBalance(dao.getSupplierLedgerEvents(p.id)) }
+    }
+
+    if (selected != null) {
+        SupplierLedger(db, selected!!, modifier, { selected = null }, { reload++ })
+        return
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("دفتر فروشندگان", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Teal)
+        Button(onClick = { add = true }, modifier = Modifier.fillMaxWidth()) { Text("افزودن فروشنده") }
+        if (suppliers.isEmpty()) Text("فروشنده‌ای ثبت نشده است.", color = Muted)
+        suppliers.forEach { p ->
+            val b = balances[p.id] ?: 0L
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { selected = p }) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, fontWeight = FontWeight.Bold)
+                        p.phone?.let { Text(it, color = Muted) }
+                        Text(if (b > 0) "بدهی شما به فروشنده" else if (b < 0) "طلب شما از فروشنده" else "تسویه", color = Muted, fontSize = 12.sp)
+                    }
+                    Text("${money(kotlin.math.abs(b))} تومان", fontWeight = FontWeight.Bold, color = if (b > 0) Color(0xFFB7791F) else Teal)
+                }
+            }
+        }
+    }
+
+    if (add) {
+        AlertDialog(
+            onDismissRequest = { add = false },
+            title = { Text("فروشنده جدید") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("نام") })
+                    OutlinedTextField(phone, { phone = it }, label = { Text("شماره تماس") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (name.isNotBlank()) {
+                        scope.launch {
+                            dao.insertPerson(PersonEntity(name = name.trim(), phone = phone.trim().ifBlank { null }, kind = "SUPPLIER"))
+                            name = ""
+                            phone = ""
+                            add = false
+                            reload++
+                        }
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { add = false }) { Text("لغو") } }
+        )
+    }
 }
-private fun supplierBalance(events:List<FinancialEventEntity>)=events.fold(0L){b,e->when(e.eventType){"SUPPLIER_DEBT"->b+e.amount;"SUPPLIER_PAYMENT"->b-e.amount;else->b}}
-@Composable private fun SupplierLedger(db:YaddarDatabase,supplier:PersonEntity,modifier:Modifier=Modifier,onBack:()->Unit,onChanged:()->Unit){
- val dao=remember(db){db.yaddarDao()};val scope=rememberCoroutineScope();var events by remember{mutableStateOf<List<FinancialEventEntity>>(emptyList())};var reload by remember{mutableIntStateOf(0)}
- var type by remember{mutableStateOf("SUPPLIER_DEBT")};var amount by remember{mutableStateOf("")};var note by remember{mutableStateOf("")};var msg by remember{mutableStateOf("")}
- LaunchedEffect(reload){events=dao.getSupplierLedgerEvents(supplier.id)}
- val balance=supplierBalance(events)
- Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
- Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text(supplier.name,fontSize=22.sp,fontWeight=FontWeight.Bold,color=Teal)}
- ReportValue(if(balance>=0)"مانده بدهی به فروشنده" else "طلب از فروشنده",balance)
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(type=="SUPPLIER_DEBT",{type="SUPPLIER_DEBT"},label={Text("ثبت بدهی")});FilterChip(type=="SUPPLIER_PAYMENT",{type="SUPPLIER_PAYMENT"},label={Text("ثبت پرداخت")})}
- OutlinedTextField(amount,{amount=formatInput(it)},label={Text("مبلغ (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(note,{note=it},label={Text("شرح")})
- Button(onClick={val n=numeric(amount).toLongOrNull();if(n==null||n<=0)msg="مبلغ معتبر نیست." else scope.launch{dao.insertFinancialEvent(FinancialEventEntity(eventType=type,amount=n,personId=supplier.id,timestamp=System.currentTimeMillis(),note=note.ifBlank{null}));amount="";note="";reload++;onChanged();msg="ثبت شد."},modifier=Modifier.fillMaxWidth()){Text("ثبت")}
- if(msg.isNotBlank())Text(msg,color=Teal)
- events.forEach{e->LedgerRow(e.copy(eventType=if(e.eventType=="SUPPLIER_DEBT")EVENT_CUSTOMER_DEBT else EVENT_CUSTOMER_PAYMENT),{}, {})}
- }
+
+private fun supplierBalance(events: List<FinancialEventEntity>) = events.fold(0L) { b, e ->
+    when (e.eventType) {
+        "SUPPLIER_DEBT" -> b + e.amount
+        "SUPPLIER_PAYMENT" -> b - e.amount
+        else -> b
+    }
+}
+
+@Composable
+private fun SupplierLedger(db: YaddarDatabase, supplier: PersonEntity, modifier: Modifier = Modifier, onBack: () -> Unit, onChanged: () -> Unit) {
+    val dao = remember(db) { db.yaddarDao() }
+    val scope = rememberCoroutineScope()
+    var events by remember { mutableStateOf<List<FinancialEventEntity>>(emptyList()) }
+    var reload by remember { mutableIntStateOf(0) }
+    var type by remember { mutableStateOf("SUPPLIER_DEBT") }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+
+    LaunchedEffect(reload) { events = dao.getSupplierLedgerEvents(supplier.id) }
+    val balance = supplierBalance(events)
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowForward, null) }
+            Text(supplier.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Teal)
+        }
+        ReportValue(if (balance >= 0) "مانده بدهی به فروشنده" else "طلب از فروشنده", balance)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(type == "SUPPLIER_DEBT", { type = "SUPPLIER_DEBT" }, label = { Text("ثبت بدهی") })
+            FilterChip(type == "SUPPLIER_PAYMENT", { type = "SUPPLIER_PAYMENT" }, label = { Text("ثبت پرداخت") })
+        }
+        OutlinedTextField(amount, { amount = formatInput(it) }, label = { Text("مبلغ (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        OutlinedTextField(note, { note = it }, label = { Text("شرح") })
+        Button(onClick = {
+            val n = numeric(amount).toLongOrNull()
+            if (n == null || n <= 0) {
+                msg = "مبلغ معتبر نیست."
+            } else {
+                scope.launch {
+                    dao.insertFinancialEvent(FinancialEventEntity(eventType = type, amount = n, personId = supplier.id, timestamp = System.currentTimeMillis(), note = note.ifBlank { null }))
+                    amount = ""
+                    note = ""
+                    reload++
+                    onChanged()
+                    msg = "ثبت شد."
+                }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("ثبت") }
+        if (msg.isNotBlank()) Text(msg, color = Teal)
+        events.forEach { e ->
+            LedgerRow(e.copy(eventType = if (e.eventType == "SUPPLIER_DEBT") EVENT_CUSTOMER_DEBT else EVENT_CUSTOMER_PAYMENT), {}, {})
+        }
+    }
 }
 
 @Composable private fun ComingSoon(name:String,modifier:Modifier=Modifier){Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.Center,verticalArrangement=Arrangement.spacedBy(12.dp)){Icon(Icons.Default.Construction,null,tint=Teal,modifier=Modifier.size(48.dp));Text(name,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("این بخش در مرحله توسعه قرار دارد.",color=Color.Gray)}}}
