@@ -483,7 +483,7 @@ private data class DraftLine(val product: ProductEntity, val quantity: Double, v
             Text("جمع فاکتور: ${money(total)} تومان",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Teal)
             OutlinedTextField(paid,{paid=formatInput(it)},label={Text(if(type=="SALE")"مبلغ دریافت‌شده" else "مبلغ پرداخت‌شده (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             OutlinedTextField(note,{note=it},label={Text("شرح")})
-            Button(enabled=!busy&&paidN<=total,onClick={if(lines.any{type=="SALE"&&it.product.quantity<it.quantity})msg="موجودی یکی از کالاها کافی نیست." else{busy=true;scope.launch{try{db.withTransaction{
+            Button(enabled=!busy&&paidN<=total,onClick={if(lines.groupBy{it.product.id}.any{(_,group)->type=="SALE"&&group.sumOf{it.quantity}>group.first().product.quantity})msg="موجودی یکی از کالاها کافی نیست." else{busy=true;scope.launch{try{db.withTransaction{
                 val docId=dao.insertDocument(FinancialDocumentEntity(type=type,personId=person?.id,subtotal=total,total=total,paid=paidN,createdAt=System.currentTimeMillis(),note=note.trim().ifBlank{null}))
                 dao.insertDocumentItems(lines.map{DocumentItemEntity(documentId=docId,productId=it.product.id,name=it.product.name,quantity=it.quantity,unitPrice=it.unitPrice,lineTotal=it.total)})
                 lines.forEach{dao.adjustProductStock(it.product.id,if(type=="SALE")-it.quantity else it.quantity)}
