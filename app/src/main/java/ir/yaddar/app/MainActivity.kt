@@ -346,29 +346,59 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
     if (pick) JalaliDateDialog(date, { date = it; pick = false }, { pick = false })
 }
 @Composable private fun CustomerPeriodReport(dao:YaddarDao,customer:PersonEntity,onBack:()->Unit){
-    val scope=rememberCoroutineScope();var from by remember{mutableStateOf(todayJ())};var to by remember{mutableStateOf(todayJ())};var pickFrom by remember{mutableStateOf(false)};var pickTo by remember{mutableStateOf(false)};var data by remember{mutableStateOf<List<FinancialEventEntity>?>(null)};var opening by remember{mutableStateOf(0L)};var err by remember{mutableStateOf("")}
-    val start=startTimestamp(from);val end=endExclusive(to)
+    val scope=rememberCoroutineScope()
+    var from by remember{mutableStateOf(todayJ())}
+    var to by remember{mutableStateOf(todayJ())}
+    var pickFrom by remember{mutableStateOf(false)}
+    var pickTo by remember{mutableStateOf(false)}
+    var data by remember{mutableStateOf<List<FinancialEventEntity>?>(null)}
+    var opening by remember{mutableStateOf(0L)}
+    var err by remember{mutableStateOf("")}
+    val start=startTimestamp(from)
+    val end=endExclusive(to)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text("گزارش دوره‌ای ${customer.name}",fontWeight=FontWeight.Bold)}
         OutlinedButton(onClick={pickFrom=true},modifier=Modifier.fillMaxWidth()){Text("شروع: ${from.y}/${from.m}/${from.d}")}
         OutlinedButton(onClick={pickTo=true},modifier=Modifier.fillMaxWidth()){Text("پایان: ${to.y}/${to.m}/${to.d}")}
-        Button(onClick={if(start==null||end==null||end<=start)err="بازه تاریخ معتبر نیست." else scope.launch{try{opening=dao.customerOpeningBalance(customer.id,start);data=dao.getCustomerLedgerEventsBetween(customer.id,start,end);err=""}catch(e:Exception){err=e.message?: "خطا"}},modifier=Modifier.fillMaxWidth()){Text("محاسبه گزارش")}
+        Button(onClick={
+            if(start==null||end==null||end<=start){err="بازه تاریخ معتبر نیست."}
+            else {scope.launch {try {opening=dao.customerOpeningBalance(customer.id,start);data=dao.getCustomerLedgerEventsBetween(customer.id,start,end);err=""}catch(e:Exception){err=e.message?: "خطا"}}}
+        },modifier=Modifier.fillMaxWidth()){Text("محاسبه گزارش")}
         if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
-        data?.let{list->val debts=list.filter{it.eventType==EVENT_CUSTOMER_DEBT}.sumOf{it.amount};val payments=list.filter{it.eventType==EVENT_CUSTOMER_PAYMENT}.sumOf{it.amount};val closing=opening+debts-payments
+        data?.let{list->
+            val debts=list.filter{it.eventType==EVENT_CUSTOMER_DEBT}.sumOf{it.amount}
+            val payments=list.filter{it.eventType==EVENT_CUSTOMER_PAYMENT}.sumOf{it.amount}
+            val closing=opening+debts-payments
             ReportValue("مانده ابتدای دوره",opening);ReportValue("مجموع بدهی",debts);ReportValue("مجموع دریافت",payments);ReportValue("مانده پایان دوره",closing)
-            Text("تراکنش‌های دوره",fontWeight=FontWeight.Bold);list.forEach{ReportEventRow(it)}
-            val report=buildString{append("گزارش حساب ${customer.name}\\nاز ${from.y}/${from.m}/${from.d} تا ${to.y}/${to.m}/${to.d}\\nمانده ابتدای دوره: ${money(opening)}\\nبدهی: ${money(debts)}\\nدریافت: ${money(payments)}\\nمانده پایان: ${money(closing)} تومان\\n\\n");list.forEach{append("${jDateText(it.timestamp)} | ${if(it.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت"} | ${money(it.amount)} | ${it.note.orEmpty()}\\n")}}
+            Text("تراکنش‌های دوره",fontWeight=FontWeight.Bold)
+            list.forEach{ReportEventRow(it)}
+            val report=buildString {
+                append("گزارش حساب ${customer.name}\nاز ${from.y}/${from.m}/${from.d} تا ${to.y}/${to.m}/${to.d}\nمانده ابتدای دوره: ${money(opening)}\nبدهی: ${money(debts)}\nدریافت: ${money(payments)}\nمانده پایان: ${money(closing)} تومان\n\n")
+                list.forEach{append("${jDateText(it.timestamp)} | ${if(it.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت"} | ${money(it.amount)} | ${it.note.orEmpty()}\n")}
+            }
             ShareButton("اشتراک گزارش",report)
         }
     }
-    if(pickFrom)JalaliDateDialog(from,{from=it;pickFrom=false;data=null},{pickFrom=false});if(pickTo)JalaliDateDialog(to,{to=it;pickTo=false;data=null},{pickTo=false})
+    if(pickFrom)JalaliDateDialog(from,{from=it;pickFrom=false;data=null},{pickFrom=false})
+    if(pickTo)JalaliDateDialog(to,{to=it;pickTo=false;data=null},{pickTo=false})
 }
 @Composable private fun AllCustomerReport(summaries:List<CustomerSummary>,onBack:()->Unit){
     var sort by remember{mutableStateOf(false)}
     val ordered=if(sort)summaries.sortedByDescending{it.balance}else summaries.sortedBy{it.person.name.lowercase()}
-    val debt=ordered.sumOf{it.balance.coerceAtLeast(0)};val credit=ordered.sumOf{(-it.balance).coerceAtLeast(0)}
-    val report=buildString{append("گزارش کلی مشتریان\\n\\n");ordered.forEach{append("${it.person.name} | ${it.person.phone.orEmpty()} | ${if(it.balance>0)"بدهکار" else if(it.balance<0)"بستانکار" else "تسویه"} | ${money(kotlin.math.abs(it.balance))} تومان\\n")};append("\\nمجموع بدهکاری: ${money(debt)}\\nمجموع بستانکاری: ${money(credit)}")}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text("گزارش کلی مشتریان",fontWeight=FontWeight.Bold)};Button(onClick={sort=!sort},modifier=Modifier.fillMaxWidth()){Text(if(sort)"مرتب‌سازی نام" else "مرتب‌سازی مانده")};ReportValue("مجموع بدهکاری",debt);ReportValue("مجموع بستانکاری",credit);ordered.forEach{CustomerCard(it,{})};ShareButton("اشتراک گزارش",report)}
+    val debt=ordered.sumOf{it.balance.coerceAtLeast(0)}
+    val credit=ordered.sumOf{(-it.balance).coerceAtLeast(0)}
+    val report=buildString {
+        append("گزارش کلی مشتریان\n\n")
+        ordered.forEach{append("${it.person.name} | ${it.person.phone.orEmpty()} | ${if(it.balance>0)"بدهکار" else if(it.balance<0)"بستانکار" else "تسویه"} | ${money(kotlin.math.abs(it.balance))} تومان\n")}
+        append("\nمجموع بدهکاری: ${money(debt)}\nمجموع بستانکاری: ${money(credit)}")
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text("گزارش کلی مشتریان",fontWeight=FontWeight.Bold)}
+        Button(onClick={sort=!sort},modifier=Modifier.fillMaxWidth()){Text(if(sort)"مرتب‌سازی نام" else "مرتب‌سازی مانده")}
+        ReportValue("مجموع بدهکاری",debt);ReportValue("مجموع بستانکاری",credit)
+        ordered.forEach{CustomerCard(it,{})}
+        ShareButton("اشتراک گزارش",report)
+    }
 }
 @Composable private fun ReportValue(label:String,value:Long){Surface(color=Color.White,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(label);Text("${money(kotlin.math.abs(value))} تومان",fontWeight=FontWeight.Bold,color=if(value<0)Teal else Color(0xFFB7791F))}}}
 @Composable private fun ShareButton(label:String,content:String){val ctx=androidx.compose.ui.platform.LocalContext.current;Button(onClick={val i=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,content);ctx.startActivity(Intent.createChooser(i,label))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Share,null);Spacer(Modifier.width(6.dp));Text(label)}}
