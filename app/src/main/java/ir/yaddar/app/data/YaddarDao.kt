@@ -11,6 +11,7 @@ interface YaddarDao {
     @Update suspend fun updateProduct(product: ProductEntity)
     @Query("DELETE FROM products WHERE id = :productId") suspend fun deleteProduct(productId: Long)
     @Query("SELECT * FROM products ORDER BY name") suspend fun getProducts(): List<ProductEntity>
+    @Query("SELECT * FROM products WHERE id = :id LIMIT 1") suspend fun getProductById(id: Long): ProductEntity?
     @Query("SELECT * FROM products WHERE name LIKE '%' || :query || '%' ORDER BY name") suspend fun searchProducts(query: String): List<ProductEntity>
     @Query("SELECT COUNT(*) FROM products") suspend fun countProducts(): Int
     @Query("SELECT COALESCE(SUM(quantity), 0) FROM products") suspend fun totalProductQuantity(): Double
