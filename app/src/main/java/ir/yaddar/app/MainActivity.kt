@@ -53,7 +53,7 @@ fun YaddarApp(db: YaddarDatabase) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(containerColor = Background, bottomBar = {
             NavigationBar(containerColor = Color.White) {
-                listOf("خانه", "فاکتور", "کالا", "اشخاص", "فروشندگان", "گزارش").forEach { label ->
+                listOf("خانه", "فاکتور", "کالا", "اشخاص", "فروشندگان", "هزینه‌ها", "گزارش").forEach { label ->
                     NavigationBarItem(selected == label, { selected = label }, label = { Text(label, fontSize = 11.sp) },
                         icon = { Icon(when(label) {
                             "خانه" -> Icons.Default.Home
@@ -61,7 +61,7 @@ fun YaddarApp(db: YaddarDatabase) {
                             "کالا" -> Icons.Default.Inventory2
                             "فروشندگان" -> Icons.Default.Store
                             "اشخاص" -> Icons.Default.People
-                            "گزارش" -> Icons.Default.BarChart
+                            "هزینه‌ها" -> Icons.Default.Receipt\n                            "گزارش" -> Icons.Default.BarChart
                             else -> Icons.Default.Menu
                         }, contentDescription=label) })
                 }
@@ -72,7 +72,7 @@ fun YaddarApp(db: YaddarDatabase) {
                 "فاکتور" -> InvoiceBook(db, Modifier.padding(padding))
                 "فروشندگان" -> SupplierBook(db, Modifier.padding(padding))
                 "اشخاص" -> CustomerBook(db, Modifier.padding(padding))
-                "کالا" -> ProductBook(db, Modifier.padding(padding))
+                "کالا" -> ProductBook(db, Modifier.padding(padding))\n                "هزینه‌ها" -> ExpenseBook(db, Modifier.padding(padding))
                 else -> ComingSoon(selected, Modifier.padding(padding))
             }
         }
