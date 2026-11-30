@@ -394,22 +394,24 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf<List<ProductEntity>>(emptyList()) }
     var search by remember { mutableStateOf("") }
+    var lowStockOnly by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<ProductEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(reload) { try { products = dao.getProducts(); error = "" } catch(e: Exception) { error = e.message ?: "خطا" } }
-    val filtered = products.filter { it.name.contains(search, true) }
+    val filtered = products.filter { it.name.contains(search, true) && (!lowStockOnly || it.quantity <= it.minimumStock) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("مدیریت کالا و موجودی", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Teal)
         OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جستجوی کالا") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+        FilterChip(selected=lowStockOnly,onClick={lowStockOnly=!lowStockOnly},label={Text(if(lowStockOnly) "نمایش همه کالاها" else "فقط کالاهای کم‌موجود")},modifier=Modifier.fillMaxWidth())
         Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
             Text("تعداد کالا: ${products.size}",fontWeight=FontWeight.Bold)
             Text("مجموع موجودی: ${products.sumOf { it.quantity }}",color=Muted)
         }}
         Button(onClick={adding=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Teal)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(6.dp));Text("ثبت کالای جدید")}
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-        if(filtered.isEmpty()) Text(if(search.isBlank())"هنوز کالایی ثبت نشده است." else "کالایی یافت نشد.",color=Muted)
+        if(filtered.isEmpty()) Text(if(products.isEmpty())"هنوز کالایی ثبت نشده است." else "کالایی با این فیلتر یافت نشد.",color=Muted)
         filtered.forEach { p ->
             Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
