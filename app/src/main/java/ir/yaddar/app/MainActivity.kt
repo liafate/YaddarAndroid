@@ -372,19 +372,6 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
 }
 @Composable private fun ReportValue(label:String,value:Long){Surface(color=Color.White,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(label);Text("${money(kotlin.math.abs(value))} تومان",fontWeight=FontWeight.Bold,color=if(value<0)Teal else Color(0xFFB7791F))}}}
 @Composable private fun ShareButton(label:String,content:String){val ctx=androidx.compose.ui.platform.LocalContext.current;Button(onClick={val i=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,content);ctx.startActivity(Intent.createChooser(i,label))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Share,null);Spacer(Modifier.width(6.dp));Text(label)}}
-@Composable private fun AllCustomerReport(summaries:List<CustomerSummary>,onBack:()->Unit){
-    var sort by remember{mutableStateOf(false)}
-    val ordered=if(sort)summaries.sortedByDescending{it.balance}else summaries.sortedBy{it.person.name.lowercase()}
-    val debt=ordered.sumOf{it.balance.coerceAtLeast(0)};val credit=ordered.sumOf{(-it.balance).coerceAtLeast(0)}
-    val report=buildString{append("گزارش کلی مشتریان
-
-");ordered.forEach{append("${it.person.name} | ${it.person.phone.orEmpty()} | ${if(it.balance>0)"بدهکار" else if(it.balance<0)"بستانکار" else "تسویه"} | ${money(kotlin.math.abs(it.balance))} تومان
-")};append("
-مجموع بدهکاری: ${money(debt)}
-مجموع بستانکاری: ${money(credit)}")}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowForward,null)};Text("گزارش کلی مشتریان",fontWeight=FontWeight.Bold)};Button(onClick={sort=!sort},modifier=Modifier.fillMaxWidth()){Text(if(sort)"مرتب‌سازی نام" else "مرتب‌سازی مانده")};ReportValue("مجموع بدهکاری",debt);ReportValue("مجموع بستانکاری",credit);ordered.forEach{CustomerCard(it,{})};ShareButton("اشتراک گزارش",report)}
-}
-
 @Composable private fun ReportEventRow(e:FinancialEventEntity){
     Surface(color=Color.White,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(if(e.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت",fontWeight=FontWeight.Medium);Text(jDateText(e.timestamp),color=Muted,fontSize=12.sp);Text((if(e.eventType==EVENT_CUSTOMER_DEBT)"+" else "−")+money(e.amount)+" تومان");e.note?.takeIf{it.isNotBlank()}?.let{Text(it,color=Muted,fontSize=12.sp)}}}
 }
