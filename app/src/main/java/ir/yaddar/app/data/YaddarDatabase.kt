@@ -9,9 +9,10 @@ import androidx.room.RoomDatabase
         PersonEntity::class,
         FinancialEventEntity::class,
         FinancialDocumentEntity::class,
-        DocumentItemEntity::class
+        DocumentItemEntity::class,
+        ExpenseEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class YaddarDatabase : RoomDatabase() {
@@ -29,4 +30,8 @@ abstract class YaddarDatabase : RoomDatabase() {
                 )
             }
     }
+
+        val MIGRATION_2_3 = androidx.room.migration.Migration(2,3) { db ->
+            db.execSQL("CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, dateText TEXT NOT NULL, timestamp INTEGER NOT NULL, recipient TEXT, paymentMethod TEXT NOT NULL, receiptNumber TEXT, isPaid INTEGER NOT NULL, note TEXT)")
+        }
 }
