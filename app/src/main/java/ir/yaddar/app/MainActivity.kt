@@ -67,6 +67,7 @@ fun YaddarApp(db: YaddarDatabase) {
             when(selected) {
                 "خانه" -> Dashboard(Modifier.padding(padding)) { selected = "اشخاص" }
                 "اشخاص" -> CustomerBook(db, Modifier.padding(padding))
+                "کالا" -> ProductBook(db, Modifier.padding(padding))
                 else -> ComingSoon(selected, Modifier.padding(padding))
             }
         }
@@ -387,4 +388,68 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
 @Composable private fun ReportEventRow(e:FinancialEventEntity){
     Surface(color=Color.White,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(if(e.eventType==EVENT_CUSTOMER_DEBT)"بدهی" else "دریافت",fontWeight=FontWeight.Medium);Text(jDateText(e.timestamp),color=Muted,fontSize=12.sp);Text((if(e.eventType==EVENT_CUSTOMER_DEBT)"+" else "−")+money(e.amount)+" تومان");e.note?.takeIf{it.isNotBlank()}?.let{Text(it,color=Muted,fontSize=12.sp)}}}
 }
+
+@Composable private fun ProductBook(db: YaddarDatabase, modifier: Modifier = Modifier) {
+    val dao = remember(db) { db.yaddarDao() }
+    val scope = rememberCoroutineScope()
+    var products by remember { mutableStateOf<List<ProductEntity>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var reload by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<ProductEntity?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(reload) { try { products = dao.getProducts(); error = "" } catch(e: Exception) { error = e.message ?: "خطا" } }
+    val filtered = products.filter { it.name.contains(search, true) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("مدیریت کالا و موجودی", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Teal)
+        OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جستجوی کالا") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+        Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
+            Text("تعداد کالا: ${products.size}",fontWeight=FontWeight.Bold)
+            Text("مجموع موجودی: ${products.sumOf { it.quantity }}",color=Muted)
+        }}
+        Button(onClick={adding=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Teal)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(6.dp));Text("ثبت کالای جدید")}
+        if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+        if(filtered.isEmpty()) Text(if(search.isBlank())"هنوز کالایی ثبت نشده است." else "کالایی یافت نشد.",color=Muted)
+        filtered.forEach { p ->
+            Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(p.name,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                    Text("موجودی: ${p.quantity} ${p.unit} | حداقل: ${p.minimumStock} ${p.unit}",color=if(p.quantity<=p.minimumStock)Color(0xFFB7791F) else Muted)
+                    Text("خرید: ${money(p.purchasePrice)} تومان   فروش: ${money(p.salePrice)} تومان",fontSize=13.sp)
+                    Row(horizontalArrangement=Arrangement.End,modifier=Modifier.fillMaxWidth()) {
+                        TextButton(onClick={editing=p}){Icon(Icons.Default.Edit,null);Text("ویرایش")}
+                        TextButton(onClick={scope.launch { try{dao.deleteProduct(p.id);reload++}catch(e:Exception){error=e.message?: "خطا"} }) {Icon(Icons.Default.Delete,null);Text("حذف") }
+                    }
+                }
+            }
+        }
+    }
+    if(adding) ProductEditorDialog(null,{adding=false},{newP->scope.launch{try{dao.insertProduct(newP);adding=false;reload++}catch(e:Exception){error=e.message?: "خطا"}}})
+    editing?.let { p -> ProductEditorDialog(p,{editing=null},{updated->scope.launch{try{dao.updateProduct(updated);editing=null;reload++}catch(e:Exception){error=e.message?: "خطا"}}}) }
+}
+@Composable private fun ProductEditorDialog(existing: ProductEntity?,onDismiss:()->Unit,onSave:(ProductEntity)->Unit) {
+    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
+    var unit by remember { mutableStateOf(existing?.unit ?: "عدد") }
+    var purchase by remember { mutableStateOf(formatInput(existing?.purchasePrice?.toString().orEmpty())) }
+    var sale by remember { mutableStateOf(formatInput(existing?.salePrice?.toString().orEmpty())) }
+    var qty by remember { mutableStateOf(existing?.quantity?.toString().orEmpty()) }
+    var minimum by remember { mutableStateOf(existing?.minimumStock?.toString().orEmpty()) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest=onDismiss,title={Text(if(existing==null)"کالای جدید" else "ویرایش کالا")},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(name,{name=it},label={Text("نام کالا")},singleLine=true)
+            OutlinedTextField(unit,{unit=it},label={Text("واحد")},singleLine=true)
+            OutlinedTextField(purchase,{purchase=formatInput(it)},label={Text("قیمت خرید (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+            OutlinedTextField(sale,{sale=formatInput(it)},label={Text("قیمت فروش (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+            OutlinedTextField(qty,{qty=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+            OutlinedTextField(minimum,{minimum=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("حداقل موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number})
+            if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+        }
+    },confirmButton={TextButton(onClick={
+        val q=qty.toDoubleOrNull();val min=minimum.toDoubleOrNull()?:0.0;val buy=numeric(purchase).toLongOrNull()?:0L;val sell=numeric(sale).toLongOrNull()?:0L
+        if(name.isBlank()||q==null||q<0||min<0)error="نام و مقدار موجودی معتبر لازم است."
+        else onSave(ProductEntity(id=existing?.id?:0,name=name.trim(),unit=unit.ifBlank{"عدد"},purchasePrice=buy,salePrice=sell,quantity=q,minimumStock=min,isActive=existing?.isActive?:true))
+    }){Text("ذخیره")}},dismissButton={TextButton(onClick=onDismiss){Text("لغو")}})
+}
+
 @Composable private fun ComingSoon(name:String,modifier:Modifier=Modifier){Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.Center,verticalArrangement=Arrangement.spacedBy(12.dp)){Icon(Icons.Default.Construction,null,tint=Teal,modifier=Modifier.size(48.dp));Text(name,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("این بخش در مرحله توسعه قرار دارد.",color=Color.Gray)}}}
