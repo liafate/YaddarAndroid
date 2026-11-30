@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val db = Room.databaseBuilder(applicationContext, YaddarDatabase::class.java, "yaddar.db")
-            .addMigrations(YaddarDatabase.MIGRATION_1_2).build()
+            .addMigrations(YaddarDatabase.MIGRATION_1_2, YaddarDatabase.MIGRATION_2_3).build()
         setContent { YaddarApp(db) }
     }
 }
