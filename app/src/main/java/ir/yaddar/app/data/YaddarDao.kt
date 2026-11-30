@@ -7,6 +7,12 @@ import androidx.room.Update
 
 @Dao
 interface YaddarDao {
+    @Insert suspend fun insertExpense(expense: ExpenseEntity): Long
+    @Query("SELECT * FROM expenses ORDER BY timestamp DESC") suspend fun getExpenses(): List<ExpenseEntity>
+    @Query("DELETE FROM expenses WHERE id = :id") suspend fun deleteExpense(id:Long)
+    @Query("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE isPaid = 1") suspend fun totalPaidExpenses():Long
+    @Query("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE timestamp >= :start AND timestamp < :end AND isPaid = 1") suspend fun paidExpensesBetween(start:Long,end:Long):Long
+
     @Insert suspend fun insertProduct(product: ProductEntity): Long
     @Update suspend fun updateProduct(product: ProductEntity)
     @Query("DELETE FROM products WHERE id = :productId") suspend fun deleteProduct(productId: Long)
