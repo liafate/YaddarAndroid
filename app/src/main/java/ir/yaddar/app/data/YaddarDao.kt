@@ -8,7 +8,13 @@ import androidx.room.Update
 @Dao
 interface YaddarDao {
     @Insert suspend fun insertProduct(product: ProductEntity): Long
+    @Update suspend fun updateProduct(product: ProductEntity)
+    @Query("DELETE FROM products WHERE id = :productId") suspend fun deleteProduct(productId: Long)
     @Query("SELECT * FROM products ORDER BY name") suspend fun getProducts(): List<ProductEntity>
+    @Query("SELECT * FROM products WHERE name LIKE '%' || :query || '%' ORDER BY name") suspend fun searchProducts(query: String): List<ProductEntity>
+    @Query("SELECT COUNT(*) FROM products") suspend fun countProducts(): Int
+    @Query("SELECT COALESCE(SUM(quantity), 0) FROM products") suspend fun totalProductQuantity(): Double
+    @Query("UPDATE products SET quantity = quantity + :delta WHERE id = :productId") suspend fun adjustProductStock(productId: Long, delta: Double)
 
     @Insert suspend fun insertPerson(person: PersonEntity): Long
     @Update suspend fun updatePerson(person: PersonEntity)
