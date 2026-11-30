@@ -418,7 +418,7 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
                     Text("خرید: ${money(p.purchasePrice)} تومان   فروش: ${money(p.salePrice)} تومان",fontSize=13.sp)
                     Row(horizontalArrangement=Arrangement.End,modifier=Modifier.fillMaxWidth()) {
                         TextButton(onClick={editing=p}){Icon(Icons.Default.Edit,null);Text("ویرایش")}
-                        TextButton(onClick={scope.launch { try{dao.deleteProduct(p.id);reload++}catch(e:Exception){error=e.message?: "خطا"} }) {Icon(Icons.Default.Delete,null);Text("حذف") }
+                        TextButton(onClick={ scope.launch { try{dao.deleteProduct(p.id);reload++}catch(e:Exception){error=e.message?: "خطا"} } }) {Icon(Icons.Default.Delete,null);Text("حذف") }
                     }
                 }
             }
@@ -442,7 +442,7 @@ private fun endExclusive(j:JDate):Long?=dayStart(j)?.let(::nextDay)
             OutlinedTextField(purchase,{purchase=formatInput(it)},label={Text("قیمت خرید (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             OutlinedTextField(sale,{sale=formatInput(it)},label={Text("قیمت فروش (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             OutlinedTextField(qty,{qty=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-            OutlinedTextField(minimum,{minimum=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("حداقل موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number})
+            OutlinedTextField(minimum,{minimum=it.filter{ch->ch.isDigit()||ch=='.'}},label={Text("حداقل موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
         }
     },confirmButton={TextButton(onClick={
