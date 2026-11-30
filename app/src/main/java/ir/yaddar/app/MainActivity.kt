@@ -623,6 +623,37 @@ private fun SupplierLedger(db: YaddarDatabase, supplier: PersonEntity, modifier:
     }
 }
 
+ 
+@Composable private fun ExpenseBook(db:YaddarDatabase, modifier:Modifier=Modifier){
+ val dao=remember(db){db.yaddarDao()};val scope=rememberCoroutineScope();var expenses by remember{mutableStateOf<List<ExpenseEntity>>(emptyList())};var reload by remember{mutableIntStateOf(0)};var add by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")}
+ LaunchedEffect(reload){try{expenses=dao.getExpenses();error=""}catch(e:Exception){error=e.message?: "خطا"}}
+ val total=expenses.filter{it.isPaid}.sumOf{it.amount};val unpaid=expenses.filter{!it.isPaid}.sumOf{it.amount}
+ Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Text("مدیریت هزینه‌های مغازه",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Teal)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){SummaryCard("پرداخت‌شده",money(total)+" تومان",Modifier.weight(1f));SummaryCard("پرداخت‌نشده",money(unpaid)+" تومان",Modifier.weight(1f),Color(0xFFB7791F))}
+ Button(onClick={add=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Add,null);Spacer(Modifier.width(6.dp));Text("ثبت هزینه جدید")}
+ if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+ if(expenses.isEmpty())Text("هنوز هزینه‌ای ثبت نشده است.",color=Muted)
+ expenses.forEach{e->Surface(color=Color.White,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(e.title,fontWeight=FontWeight.Bold);Text(e.category+" • "+e.dateText,fontSize=12.sp,color=Muted);Text(money(e.amount)+" تومان",fontWeight=FontWeight.Bold,color=Teal);Text(if(e.isPaid)"پرداخت‌شده" else "پرداخت‌نشده",color=if(e.isPaid)Teal else Color(0xFFB7791F));Text("روش پرداخت: "+e.paymentMethod,fontSize=12.sp,color=Muted);e.recipient?.let{Text("طرف حساب: "+it,fontSize=12.sp)};e.receiptNumber?.let{Text("رسید: "+it,fontSize=12.sp)};e.note?.let{Text(it,fontSize=13.sp)};TextButton(onClick={scope.launch{dao.deleteExpense(e.id);reload++}}){Text("حذف")}}}}
+ }
+ if(add)ExpenseDialog({add=false}){item->scope.launch{try{dao.insertExpense(item);add=false;reload++}catch(e:Exception){error=e.message?: "خطا"}}}
+}
+@Composable private fun ExpenseDialog(onDismiss:()->Unit,onSave:(ExpenseEntity)->Unit){
+ var title by remember{mutableStateOf("")};var category by remember{mutableStateOf("سایر")};var amount by remember{mutableStateOf("")};var date by remember{mutableStateOf(jDateText(System.currentTimeMillis()))};var recipient by remember{mutableStateOf("")};var method by remember{mutableStateOf("نقدی")};var receipt by remember{mutableStateOf("")};var paid by remember{mutableStateOf(true)};var note by remember{mutableStateOf("")};var error by remember{mutableStateOf("")}
+ val categories=listOf("آب","برق","گاز","تلفن و اینترنت","اجاره","مالیات","حقوق","حمل‌ونقل","تعمیرات","سایر")
+ AlertDialog(onDismissRequest=onDismiss,title={Text("ثبت هزینه")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ OutlinedTextField(title,{title=it},label={Text("عنوان هزینه")},singleLine=true)
+ categories.forEach{FilterChip(category==it,{category=it},label={Text(it)})}
+ OutlinedTextField(amount,{amount=formatInput(it)},label={Text("مبلغ (تومان)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+ OutlinedTextField(date,{date=it},label={Text("تاریخ شمسی")},singleLine=true)
+ OutlinedTextField(recipient,{recipient=it},label={Text("طرف حساب (اختیاری)")})
+ Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("نقدی","کارت","بانکی","سایر").forEach{FilterChip(method==it,{method=it},label={Text(it)})}}
+ OutlinedTextField(receipt,{receipt=it},label={Text("شماره رسید/سند (اختیاری)")})
+ Row(verticalAlignment=Alignment.CenterVertically){Checkbox(paid,{paid=it});Text(if(paid)"پرداخت‌شده" else "پرداخت‌نشده")}
+ OutlinedTextField(note,{note=it},label={Text("توضیحات")});if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={val n=numeric(amount).toLongOrNull();val raw=date.split('/');val jd=if(raw.size==3)JDate(numeric(raw[0]).toIntOrNull()?:0,numeric(raw[1]).toIntOrNull()?:0,numeric(raw[2]).toIntOrNull()?:0)else null;val ts=jd?.let{startTimestamp(it)};if(title.isBlank()||n==null||n<=0||ts==null)error="عنوان، مبلغ و تاریخ معتبر وارد کنید." else onSave(ExpenseEntity(title=title.trim(),category=category,amount=n,dateText=date.trim(),timestamp=ts,recipient=recipient.trim().ifBlank{null},paymentMethod=method,receiptNumber=receipt.trim().ifBlank{null},isPaid=paid,note=note.trim().ifBlank{null}))}){Text("ذخیره")}},dismissButton={TextButton(onClick=onDismiss){Text("لغو")}})
+}
+
 @Composable
 private fun ComingSoon(name: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
